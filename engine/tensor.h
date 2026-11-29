@@ -1,4 +1,5 @@
 #pragma once
+#include "model-load-error.h"
 #include <cstddef>
 #include <istream>
 #include <stdexcept>
@@ -16,11 +17,11 @@ public:
     std::size_t idx = ComputeIdx(row, col);
     vector_[idx] = value;
   }
-  void Fill(std::istream &file) {
+  void Fill(std::istream &stream) {
     auto size = vector_.size() * sizeof(T);
-    file.read(reinterpret_cast<char *>(vector_.data()), size);
-    if (!file) {
-      throw std::runtime_error("unexpected end of file while reading tensor");
+    stream.read(reinterpret_cast<char *>(vector_.data()), size);
+    if (!stream) {
+      throw ModelLoadError("unexpected end of stream while reading tensor");
     }
   }
   std::size_t GetRows() const { return rows_; }
