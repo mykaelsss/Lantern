@@ -12,6 +12,7 @@ public:
     std::size_t idx = ComputeIdx(row, col);
     return vector_[idx];
   }
+  std::size_t Size() const { return rows_ * cols_; }
   void Set(T value, std::size_t row, std::size_t col) {
     InRange(row, col);
     std::size_t idx = ComputeIdx(row, col);
@@ -25,7 +26,7 @@ public:
     }
   }
   std::size_t GetRows() const { return rows_; }
-  std::size_t GetColumns() const { return cols_; }
+  std::size_t GetCols() const { return cols_; }
   Tensor() : rows_(0), cols_(0), vector_(0, 0) {}
   Tensor(std::size_t rows, std::size_t cols)
       : rows_(rows), cols_(cols), vector_(rows * cols, 0) {}
