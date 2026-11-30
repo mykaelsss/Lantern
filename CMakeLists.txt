@@ -11,6 +11,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)   # find the Qt that Homebrew inst
 # The engine: plain C++, no Qt. Built as a library so the other two targets can use it
 add_library(engine
     engine/engine.cpp                  # add each new engine .cpp file to this list
+    engine/ops.cpp
 )
 target_include_directories(engine PUBLIC engine)   # lets other targets #include engine headers
 
