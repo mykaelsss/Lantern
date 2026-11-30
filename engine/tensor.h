@@ -2,28 +2,32 @@
 #include "model-load-error.h"
 #include <cstddef>
 #include <istream>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
 template <class T> class Tensor {
 public:
-  T At(std::size_t row, std::size_t col) const {
+  T &At(std::size_t row, std::size_t col) {
+    InRange(row, col);
+    std::size_t idx = ComputeIdx(row, col);
+    return vector_[idx];
+  }
+  const T &At(std::size_t row, std::size_t col) const {
     InRange(row, col);
     std::size_t idx = ComputeIdx(row, col);
     return vector_[idx];
   }
   std::size_t Size() const { return rows_ * cols_; }
-  void Set(T value, std::size_t row, std::size_t col) {
-    InRange(row, col);
-    std::size_t idx = ComputeIdx(row, col);
-    vector_[idx] = value;
-  }
   void Fill(std::istream &stream) {
     auto size = vector_.size() * sizeof(T);
     stream.read(reinterpret_cast<char *>(vector_.data()), size);
     if (!stream) {
       throw ModelLoadError("unexpected end of stream while reading tensor");
     }
+  }
+  std::span<const T> GetRow(const std::size_t row) const {
+    return std::span<const T>{&At(row, 0), cols_};
   }
   std::size_t GetRows() const { return rows_; }
   std::size_t GetCols() const { return cols_; }
