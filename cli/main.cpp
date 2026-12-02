@@ -1,40 +1,29 @@
-#include "config.h"
 #include "model-load-error.h"
-#include "transformer-weights.h"
+#include "transformer.h"
 #include <exception>
-#include <fstream>
 #include <iostream>
 #include <string>
 
+// Command-line entry point: loads a model.
+// Usage: engine_cli <model_path>
+// Returns 0 on success and 1 on bad arguments or any load failure.
 int main(int argc, char **argv) {
   if (argc < 2) {
     std::cerr << "usage: " << argv[0] << " <model_path>\n";
     return 1;
   }
   std::string model_path = argv[1];
-  std::ifstream model_file(model_path, std::ios::binary);
+  // Errors are thrown where they're detected and all handled here, so each
+  // kind of failure gets one clear message naming the file involved.
   try {
-    if (!model_file) {
-      throw ModelLoadError("could not open file");
-    }
-    Config config;
-
-    model_file.read(reinterpret_cast<char *>(&config), sizeof(config));
-    if (!model_file) {
-      throw ModelLoadError("file is too short to contain the header");
-    }
-
-    TransformerWeights weights(config, model_file);
-
-    model_file.close();
+    Transformer transformer{Transformer::FromFile(model_path)};
   } catch (const ModelLoadError &e) {
-    // every load error prints as: failed to load model <path>: <reason>
     std::cerr << "failed to load model " << model_path << ": " << e.what()
               << "\n";
     return 1;
   } catch (const std::exception &e) {
-    std::cerr << "failed to load model " << model_path
-              << ": unexpected error: " << e.what() << "\n";
+    // Fallback for anything else, e.g. std::bad_alloc.
+    std::cerr << "unexpected error: " << e.what() << "\n";
     return 1;
   }
 
