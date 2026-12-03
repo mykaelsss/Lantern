@@ -5,6 +5,7 @@
 #include "transformer.h"
 #include <exception>
 #include <iostream>
+#include <print>
 #include <string>
 
 // Command-line entry point: loads a model and its tokenizer.
@@ -24,6 +25,12 @@ int main(int argc, char **argv) {
     const Config &config = transformer.GetConfig();
     // tokenizer.bin doesn't store its vocab size, so it comes from the model.
     Tokenizer tokenizer{Tokenizer::FromFile(tokenizer_path, config.vocab_size)};
+
+    std::println(
+        stdout,
+        "model loaded from {}, dim: {}, layers: {}, heads: {}, vocab: {}",
+        model_path, config.dim, config.n_transformer_layers,
+        config.n_attention_heads, config.vocab_size);
   } catch (const ModelLoadError &e) {
     std::cerr << "failed to load model " << model_path << ": " << e.what()
               << "\n";
