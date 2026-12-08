@@ -28,4 +28,9 @@ add_executable(app
     app/main-window.cpp
     app/enter-submit-plain-text-edit.cpp
 )
+qt_add_resources(app "styles"
+    PREFIX "/"
+    BASE "app"
+    FILES app/style.qss
+)
 target_link_libraries(app PRIVATE engine Qt6::Widgets Qt6::Network)

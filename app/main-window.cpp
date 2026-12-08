@@ -2,9 +2,12 @@
 #include "enter-submit-plain-text-edit.h"
 #include <QByteArray>
 #include <QDebug>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -20,6 +23,11 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+namespace {
+constexpr auto kSendSymbol{"\u2191"};
+constexpr auto kStopSymbol{"\u25A0"};
+} // namespace
+
 MainWindow::MainWindow() {
 
   QWidget *widget{new QWidget};
@@ -27,14 +35,33 @@ MainWindow::MainWindow() {
 
   network_manager_ = new QNetworkAccessManager(this);
 
-  output_view_ = new QTextEdit;
-  output_view_->setReadOnly(true);
-  prompt_edit_ = new EnterSubmitPlainTextEdit;
+  welcome_message_ = new QLabel("Hi, type a message when ready");
+  welcome_message_->setObjectName("welcome_message");
 
-  send_button_ = new QPushButton("send");
-  send_button_->setEnabled(false);
-  stop_button_ = new QPushButton("stop");
-  stop_button_->setEnabled(false);
+  output_view_ = new QTextEdit;
+  output_view_->setObjectName("output_view");
+  output_view_->setReadOnly(true);
+  output_view_->setFrameShape(QFrame::NoFrame);
+  output_view_->setVisible(false);
+
+  prompt_edit_ = new EnterSubmitPlainTextEdit;
+  prompt_edit_->setPlaceholderText("Type a message...");
+  prompt_edit_->setFixedHeight(
+      prompt_edit_->fontMetrics().lineSpacing() * 3 +
+      static_cast<int>(prompt_edit_->document()->documentMargin()) * 2);
+  prompt_edit_->setFrameShape(QFrame::NoFrame);
+
+  send_button_ = new QPushButton(kSendSymbol);
+  send_button_->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+  send_button_->setObjectName("send_button");
+  send_button_->setFixedSize(36, 36);
+  send_button_->setToolTip("send message");
+
+  stop_button_ = new QPushButton(kStopSymbol);
+  stop_button_->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+  stop_button_->setObjectName("stop_button");
+  stop_button_->setFixedSize(36, 36);
+  stop_button_->setToolTip("stop response");
 
   connect(send_button_, &QPushButton::clicked, this, &MainWindow::OnSubmit);
   connect(stop_button_, &QPushButton::clicked, this,
@@ -47,17 +74,45 @@ MainWindow::MainWindow() {
           [this](QNetworkReply *reply) {
             curr_res_ = nullptr;
             UpdatePromptButtons();
+
+            if (reply->error() != QNetworkReply::NoError &&
+                reply->error() != QNetworkReply::OperationCanceledError) {
+              CreateMessageBlock();
+              AppendToMessageBlock("could not connect to llama-server");
+              qDebug() << reply->errorString();
+            }
             reply->deleteLater();
           });
 
-  QVBoxLayout *layout{new QVBoxLayout()};
-  layout->addWidget(output_view_);
-  layout->addWidget(prompt_edit_);
-  layout->addWidget(send_button_);
-  layout->addWidget(stop_button_);
+  QWidget *chat_container{new QWidget};
+  chat_container->setMaximumWidth(800);
+
+  QHBoxLayout *layout{new QHBoxLayout};
+  layout->addStretch(0);
+  layout->addWidget(chat_container, 1);
+  layout->addStretch(0);
+
+  QFrame *prompt_container{new QFrame};
+  prompt_container->setObjectName("prompt_container");
+  prompt_container->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+
+  QVBoxLayout *chat_col{new QVBoxLayout(chat_container)};
+  chat_col->addStretch(0);
+  chat_col->addWidget(welcome_message_, 0, Qt::AlignHCenter);
+  chat_col->addWidget(output_view_, 1);
+  chat_col->addWidget(prompt_container);
+  chat_col->addStretch(0);
+
+  QHBoxLayout *prompt_row{new QHBoxLayout(prompt_container)};
+  prompt_row->setContentsMargins(8, 8, 8, 8);
+  prompt_row->setSpacing(0);
+  prompt_row->addWidget(prompt_edit_);
+  prompt_row->addWidget(send_button_, 0, Qt::AlignBottom);
+  prompt_row->addWidget(stop_button_, 0, Qt::AlignBottom);
 
   widget->setLayout(layout);
 
+  UpdatePromptButtons();
   setWindowTitle("Lantern");
   resize(1200, 800);
 }
@@ -76,6 +131,11 @@ void MainWindow::OnSubmit() {
   QNetworkReply *res =
       network_manager_->post(req, QJsonDocument(body).toJson());
   curr_res_ = res;
+
+  if (output_view_->document()->isEmpty()) {
+    output_view_->setVisible(true);
+    welcome_message_->setVisible(false);
+  }
 
   CreateMessageBlock(Qt::AlignRight);
   AppendToMessageBlock(prompt);
@@ -145,8 +205,9 @@ void MainWindow::AppendToMessageBlock(const QString &text) {
 }
 
 void MainWindow::UpdatePromptButtons() {
+  send_button_->setVisible(curr_res_ == nullptr);
   send_button_->setEnabled(CanSubmit());
-  stop_button_->setEnabled(curr_res_ != nullptr);
+  stop_button_->setVisible(curr_res_ != nullptr);
 }
 
 bool MainWindow::CanSubmit() const {
