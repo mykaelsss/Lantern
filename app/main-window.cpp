@@ -1,4 +1,5 @@
 #include "main-window.h"
+#include "enter-submit-plain-text-edit.h"
 #include <QByteArray>
 #include <QDebug>
 #include <QJsonArray>
@@ -28,17 +29,18 @@ MainWindow::MainWindow() {
 
   output_view_ = new QTextEdit;
   output_view_->setReadOnly(true);
-  prompt_edit_ = new QPlainTextEdit;
+  prompt_edit_ = new EnterSubmitPlainTextEdit;
 
   send_button_ = new QPushButton("send");
   send_button_->setEnabled(false);
   stop_button_ = new QPushButton("stop");
   stop_button_->setEnabled(false);
 
-  connect(send_button_, &QPushButton::clicked, this,
-          &MainWindow::OnSendClicked);
+  connect(send_button_, &QPushButton::clicked, this, &MainWindow::OnSubmit);
   connect(stop_button_, &QPushButton::clicked, this,
           &MainWindow::OnStopClicked);
+  connect(prompt_edit_, &EnterSubmitPlainTextEdit::EnterKeyPressed, this,
+          &MainWindow::OnSubmit);
   connect(prompt_edit_, &QPlainTextEdit::textChanged, this,
           &MainWindow::UpdatePromptButtons);
   connect(network_manager_, &QNetworkAccessManager::finished, this,
@@ -60,7 +62,10 @@ MainWindow::MainWindow() {
   resize(1200, 800);
 }
 
-void MainWindow::OnSendClicked() {
+void MainWindow::OnSubmit() {
+  if (!CanSubmit()) {
+    return;
+  }
   QString prompt{prompt_edit_->toPlainText()};
   QUrl url("http://localhost:9931/v1/chat/completions");
   QNetworkRequest req(url);
@@ -140,7 +145,11 @@ void MainWindow::AppendToMessageBlock(const QString &text) {
 }
 
 void MainWindow::UpdatePromptButtons() {
-  QString prompt{prompt_edit_->toPlainText()};
-  send_button_->setEnabled(curr_res_ == nullptr && !prompt.trimmed().isEmpty());
+  send_button_->setEnabled(CanSubmit());
   stop_button_->setEnabled(curr_res_ != nullptr);
+}
+
+bool MainWindow::CanSubmit() const {
+  QString prompt{prompt_edit_->toPlainText()};
+  return curr_res_ == nullptr && !prompt.trimmed().isEmpty();
 }
