@@ -1,0 +1,14 @@
+#prompt_container {
+  border: 1px solid rgba(128, 128, 128, 80);
+  border-radius: 20px;
+  background-color: palette(base);
+}
+
+#output_view {
+  background-color: transparent;
+}
+
+#send_button, #stop_button {
+  border-radius: 18px;
+  background-color: palette(light);
+}
