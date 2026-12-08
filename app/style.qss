@@ -12,3 +12,7 @@
   border-radius: 18px;
   background-color: palette(light);
 }
+
+#welcome_message {
+  font-size: 24px;
+}

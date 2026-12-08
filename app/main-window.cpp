@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -34,10 +35,14 @@ MainWindow::MainWindow() {
 
   network_manager_ = new QNetworkAccessManager(this);
 
+  welcome_message_ = new QLabel("Hi, type a message when ready");
+  welcome_message_->setObjectName("welcome_message");
+
   output_view_ = new QTextEdit;
   output_view_->setObjectName("output_view");
   output_view_->setReadOnly(true);
   output_view_->setFrameShape(QFrame::NoFrame);
+  output_view_->setVisible(false);
 
   prompt_edit_ = new EnterSubmitPlainTextEdit;
   prompt_edit_->setPlaceholderText("Type a message...");
@@ -89,10 +94,14 @@ MainWindow::MainWindow() {
 
   QFrame *prompt_container{new QFrame};
   prompt_container->setObjectName("prompt_container");
+  prompt_container->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
   QVBoxLayout *chat_col{new QVBoxLayout(chat_container)};
+  chat_col->addStretch(0);
+  chat_col->addWidget(welcome_message_, 0, Qt::AlignHCenter);
   chat_col->addWidget(output_view_, 1);
   chat_col->addWidget(prompt_container);
+  chat_col->addStretch(0);
 
   QHBoxLayout *prompt_row{new QHBoxLayout(prompt_container)};
   prompt_row->setContentsMargins(8, 8, 8, 8);
@@ -122,6 +131,11 @@ void MainWindow::OnSubmit() {
   QNetworkReply *res =
       network_manager_->post(req, QJsonDocument(body).toJson());
   curr_res_ = res;
+
+  if (output_view_->document()->isEmpty()) {
+    output_view_->setVisible(true);
+    welcome_message_->setVisible(false);
+  }
 
   CreateMessageBlock(Qt::AlignRight);
   AppendToMessageBlock(prompt);
