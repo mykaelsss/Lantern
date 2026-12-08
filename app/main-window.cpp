@@ -33,15 +33,18 @@ MainWindow::MainWindow() {
   send_button_ = new QPushButton("send");
   send_button_->setEnabled(false);
   stop_button_ = new QPushButton("stop");
+  stop_button_->setEnabled(false);
 
   connect(send_button_, &QPushButton::clicked, this,
           &MainWindow::OnSendClicked);
+  connect(stop_button_, &QPushButton::clicked, this,
+          &MainWindow::OnStopClicked);
   connect(prompt_edit_, &QPlainTextEdit::textChanged, this,
-          &MainWindow::UpdateSendButton);
+          &MainWindow::UpdatePromptButtons);
   connect(network_manager_, &QNetworkAccessManager::finished, this,
           [this](QNetworkReply *reply) {
             curr_res_ = nullptr;
-            UpdateSendButton();
+            UpdatePromptButtons();
             reply->deleteLater();
           });
 
@@ -101,8 +104,16 @@ void MainWindow::OnSendClicked() {
             }
           });
 
-  UpdateSendButton();
+  UpdatePromptButtons();
   prompt_edit_->clear();
+}
+
+void MainWindow::OnStopClicked() {
+  if (curr_res_) {
+    curr_res_->abort();
+    CreateMessageBlock();
+    AppendToMessageBlock("You stopped the response.");
+  }
 }
 
 void MainWindow::CreateMessageBlock(Qt::Alignment alignment) {
@@ -128,7 +139,8 @@ void MainWindow::AppendToMessageBlock(const QString &text) {
   }
 }
 
-void MainWindow::UpdateSendButton() {
+void MainWindow::UpdatePromptButtons() {
   QString prompt{prompt_edit_->toPlainText()};
   send_button_->setEnabled(curr_res_ == nullptr && !prompt.trimmed().isEmpty());
+  stop_button_->setEnabled(curr_res_ != nullptr);
 }

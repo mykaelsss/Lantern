@@ -24,7 +24,8 @@ private:
   QPushButton *stop_button_ = nullptr;
   QNetworkAccessManager *network_manager_ = nullptr;
   void OnSendClicked();
+  void OnStopClicked();
   void CreateMessageBlock(Qt::Alignment alignment = Qt::AlignLeft);
   void AppendToMessageBlock(const QString &text);
-  void UpdateSendButton();
+  void UpdatePromptButtons();
 };
