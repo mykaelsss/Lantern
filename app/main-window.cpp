@@ -1,4 +1,5 @@
 #include "main-window.h"
+#include <QByteArray>
 #include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -8,7 +9,12 @@
 #include <QNetworkRequest>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QString>
+#include <QTextBlockFormat>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextEdit>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -20,7 +26,7 @@ MainWindow::MainWindow() {
 
   network_manager_ = new QNetworkAccessManager(this);
 
-  output_view_ = new QPlainTextEdit;
+  output_view_ = new QTextEdit;
   output_view_->setReadOnly(true);
   prompt_edit_ = new QPlainTextEdit;
 
@@ -31,10 +37,11 @@ MainWindow::MainWindow() {
   connect(send_button_, &QPushButton::clicked, this,
           &MainWindow::OnSendClicked);
   connect(prompt_edit_, &QPlainTextEdit::textChanged, this,
-          &MainWindow::OnPromptChanged);
+          &MainWindow::UpdateSendButton);
   connect(network_manager_, &QNetworkAccessManager::finished, this,
-          [](QNetworkReply *reply) {
-            qDebug() << reply->readAll();
+          [this](QNetworkReply *reply) {
+            curr_res_ = nullptr;
+            UpdateSendButton();
             reply->deleteLater();
           });
 
@@ -60,13 +67,68 @@ void MainWindow::OnSendClicked() {
   QJsonObject body{{"messages", messages}, {"stream", true}};
   QNetworkReply *res =
       network_manager_->post(req, QJsonDocument(body).toJson());
+  curr_res_ = res;
+
+  CreateMessageBlock(Qt::AlignRight);
+  AppendToMessageBlock(prompt);
+
+  CreateMessageBlock();
   connect(res, &QNetworkReply::readyRead, this,
-          [res]() { qDebug() << res->readAll(); });
+          [this, res, buffer = QByteArray()]() mutable {
+            buffer += res->readAll();
+            int pos;
+            while (((pos = buffer.indexOf("\n\n")) != -1)) {
+              QByteArray line = buffer.left(pos);
+              buffer.remove(0, pos + 2);
+              if (!line.startsWith(kPrefix)) {
+                continue;
+              }
+              line = line.sliced(kPrefix.size());
+              if (line == "[DONE]") {
+                continue;
+              }
+              QJsonObject parsed_line = QJsonDocument::fromJson(line).object();
+              QString parsed_content = parsed_line["choices"]
+                                           .toArray()
+                                           .at(0)
+                                           .toObject()["delta"]
+                                           .toObject()["content"]
+                                           .toString();
+              if (parsed_content.isEmpty()) {
+                continue;
+              }
+              AppendToMessageBlock(parsed_content);
+            }
+          });
+
+  UpdateSendButton();
   prompt_edit_->clear();
-  qDebug() << url;
 }
 
-void MainWindow::OnPromptChanged() {
+void MainWindow::CreateMessageBlock(Qt::Alignment alignment) {
+  QTextCursor cursor(output_view_->document());
+  QTextBlockFormat block_format;
+  block_format.setAlignment(alignment);
+  cursor.movePosition(QTextCursor::End);
+  if (output_view_->document()->isEmpty()) {
+    cursor.setBlockFormat(block_format);
+  } else {
+    cursor.insertBlock(block_format);
+  }
+}
+
+void MainWindow::AppendToMessageBlock(const QString &text) {
+  QTextCursor cursor(output_view_->document());
+  QScrollBar *scroll_bar = output_view_->verticalScrollBar();
+  bool at_bottom = scroll_bar->value() >= scroll_bar->maximum() - 40;
+  cursor.movePosition(QTextCursor::End);
+  cursor.insertText(text);
+  if (at_bottom) {
+    scroll_bar->setValue(scroll_bar->maximum());
+  }
+}
+
+void MainWindow::UpdateSendButton() {
   QString prompt{prompt_edit_->toPlainText()};
-  send_button_->setEnabled(!prompt.trimmed().isEmpty());
+  send_button_->setEnabled(curr_res_ == nullptr && !prompt.trimmed().isEmpty());
 }
