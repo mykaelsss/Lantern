@@ -26,5 +26,6 @@ target_link_libraries(engine_cli PRIVATE engine)
 add_executable(app 
     app/main.cpp
     app/main-window.cpp
+    app/enter-submit-plain-text-edit.cpp
 )
 target_link_libraries(app PRIVATE engine Qt6::Widgets Qt6::Network)
