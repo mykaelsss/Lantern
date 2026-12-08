@@ -47,6 +47,13 @@ MainWindow::MainWindow() {
           [this](QNetworkReply *reply) {
             curr_res_ = nullptr;
             UpdatePromptButtons();
+
+            if (reply->error() != QNetworkReply::NoError &&
+                reply->error() != QNetworkReply::OperationCanceledError) {
+              CreateMessageBlock();
+              AppendToMessageBlock("could not connect to llama-server");
+              qDebug() << reply->errorString();
+            }
             reply->deleteLater();
           });
 
