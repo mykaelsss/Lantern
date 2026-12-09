@@ -36,8 +36,11 @@ private:
   QPushButton *stop_button_ = nullptr;
   QNetworkAccessManager *network_manager_ = nullptr;
   Sidebar *sidebar_ = nullptr;
+  std::optional<double> temperature_; // from the questionnaire; empty uses llama-server's default
   void OpenChat(qint64 id);
   void OpenNewChat();
+  void LoadTemperature();
+  void OpenQuestionnaire();
   void OnSubmit();
   void OnStopClicked();
   void CreateMessageBlock(Qt::Alignment alignment = Qt::AlignLeft);

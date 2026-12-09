@@ -20,13 +20,17 @@ Sidebar::Sidebar(QWidget *parent) : QWidget(parent) {
   new_chat_button_ = new QPushButton("New chat");
   list_ = new QListWidget;
   list_->setFrameShape(QFrame::NoFrame);
+  pick_model_button_ = new QPushButton("Help me pick a model");
 
   QVBoxLayout *layout{new QVBoxLayout(this)};
   layout->addWidget(new_chat_button_);
   layout->addWidget(list_, 1);
+  layout->addWidget(pick_model_button_);
 
   connect(new_chat_button_, &QPushButton::clicked, this,
           &Sidebar::NewChatClicked);
+  connect(pick_model_button_, &QPushButton::clicked, this,
+          &Sidebar::PickModelClicked);
   connect(list_, &QListWidget::itemClicked, this,
           [this](QListWidgetItem *item) {
             emit ChatSelected(item->data(Qt::UserRole).toLongLong());
