@@ -2,7 +2,10 @@
 #include "chat.h"
 #include "database.h"
 #include "enter-submit-plain-text-edit.h"
+#include "hardware.h"
 #include "message.h"
+#include "presets.h"
+#include "questionnaire-dialog.h"
 #include "sidebar.h"
 #include <QByteArray>
 #include <QDebug>
@@ -12,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -26,6 +30,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <cstdint>
 #include <vector>
 
 namespace {
@@ -78,6 +83,8 @@ MainWindow::MainWindow(Database &db) : db_{db} {
   connect(prompt_edit_, &QPlainTextEdit::textChanged, this,
           &MainWindow::UpdatePromptButtons);
   connect(sidebar_, &Sidebar::NewChatClicked, this, &MainWindow::OpenNewChat);
+  connect(sidebar_, &Sidebar::PickModelClicked, this,
+          &MainWindow::OpenQuestionnaire);
   connect(sidebar_, &Sidebar::ChatSelected, this, [this](qint64 id) {
     try {
       OpenChat(id);
@@ -150,6 +157,7 @@ MainWindow::MainWindow(Database &db) : db_{db} {
   if (!chats.empty()) {
     OpenChat(chats.front().id);
   }
+  LoadTemperature();
 
   UpdatePromptButtons();
   setWindowTitle("Lantern");
@@ -177,6 +185,49 @@ void MainWindow::OpenNewChat() {
   output_view_->setVisible(false);
   welcome_message_->setVisible(true);
   sidebar_->SelectChat(std::nullopt);
+}
+
+void MainWindow::LoadTemperature() {
+  std::optional<QString> use{db_.GetSetting("use")};
+  std::optional<QString> style{db_.GetSetting("style")};
+  if (!use || !style) {
+    return; // the questionnaire hasn't been answered
+  }
+
+  // ignore saved values that aren't known answers
+  std::optional<presets::Use> parsed_use{presets::UseFromString(*use)};
+  std::optional<presets::Style> parsed_style{presets::StyleFromString(*style)};
+  if (parsed_use && parsed_style) {
+    temperature_ = presets::Temperature(*parsed_use, *parsed_style);
+  }
+}
+
+void MainWindow::OpenQuestionnaire() {
+  std::uint64_t ram_bytes;
+  try {
+    ram_bytes = TotalRamBytes();
+  } catch (const HardwareError &e) {
+    QMessageBox::warning(this, "Lantern", QString::fromUtf8(e.what()));
+    return;
+  }
+
+  QuestionnaireDialog dialog(ram_bytes, this);
+  dialog.exec();
+
+  std::optional<QuestionnaireDialog::Answers> answers{dialog.GetAnswers()};
+  if (!answers) {
+    return; // closed without a recommendation
+  }
+
+  try {
+    db_.SetSetting("use", presets::ToString(answers->use));
+    db_.SetSetting("style", presets::ToString(answers->style));
+  } catch (const DatabaseError &e) {
+    QMessageBox::warning(
+        this, "Lantern",
+        QString("could not save your answers: %1").arg(QString::fromUtf8(e.what())));
+  }
+  temperature_ = presets::Temperature(answers->use, answers->style);
 }
 
 void MainWindow::OnSubmit() {
@@ -226,6 +277,9 @@ void MainWindow::OnSubmit() {
   }
 
   QJsonObject body{{"messages", messages}, {"stream", true}};
+  if (temperature_) {
+    body["temperature"] = *temperature_;
+  }
   QNetworkReply *res =
       network_manager_->post(req, QJsonDocument(body).toJson());
   curr_res_ = res;

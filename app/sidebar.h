@@ -18,8 +18,10 @@ public:
 signals:
   void ChatSelected(qint64 id);
   void NewChatClicked();
+  void PickModelClicked();
 
 private:
   QListWidget *list_ = nullptr;
   QPushButton *new_chat_button_ = nullptr;
+  QPushButton *pick_model_button_ = nullptr;
 };

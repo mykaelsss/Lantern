@@ -30,6 +30,9 @@ add_executable(app
     app/database.cpp
     app/message.cpp
     app/sidebar.cpp
+    app/hardware.cpp
+    app/presets.cpp
+    app/questionnaire-dialog.cpp
 )
 qt_add_resources(app "styles"
     PREFIX "/"

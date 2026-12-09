@@ -32,6 +32,12 @@ constexpr auto kCreateMessages{R"(
     chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE
   )
 )"};
+constexpr auto kCreateSettings{R"(
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )
+)"};
 
 constexpr auto kCreateChat{R"(
   INSERT INTO chats (title) VALUES (:title)
@@ -67,6 +73,15 @@ constexpr auto kSelectMessages{R"(
   WHERE chat_id = :chat_id
   ORDER BY id
 )"};
+
+constexpr auto kSelectSetting{R"(
+  SELECT value FROM settings
+  WHERE key = :key
+)"};
+constexpr auto kSetSetting{R"(
+  INSERT INTO settings (key, value) VALUES (:key, :value)
+  ON CONFLICT (key) DO UPDATE SET value = excluded.value
+)"};
 } // namespace
 
 Database::Database() {
@@ -97,6 +112,7 @@ Database::Database() {
   run("PRAGMA foreign_keys = ON");
   run(kCreateChats);
   run(kCreateMessages);
+  run(kCreateSettings);
 }
 
 qint64 Database::CreateChat(const QString &title) {
@@ -241,4 +257,37 @@ std::vector<Message> Database::GetMessages(qint64 chat_id) {
   }
 
   return messages;
+}
+
+std::optional<QString> Database::GetSetting(const QString &key) {
+  QSqlQuery query;
+  if (!query.prepare(kSelectSetting)) {
+    ThrowDatabaseError(query);
+  }
+
+  query.bindValue(":key", key);
+
+  if (!query.exec()) {
+    ThrowDatabaseError(query);
+  }
+
+  if (!query.next()) {
+    return std::nullopt;
+  }
+
+  return query.value(0).toString();
+}
+
+void Database::SetSetting(const QString &key, const QString &value) {
+  QSqlQuery query;
+  if (!query.prepare(kSetSetting)) {
+    ThrowDatabaseError(query);
+  }
+
+  query.bindValue(":key", key);
+  query.bindValue(":value", value);
+
+  if (!query.exec()) {
+    ThrowDatabaseError(query);
+  }
 }

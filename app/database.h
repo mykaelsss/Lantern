@@ -26,4 +26,7 @@ public:
   qint64 CreateMessage(qint64 chat_id, const Message &message);
   void UpdateMessage(qint64 id, const QString &content);
   std::vector<Message> GetMessages(qint64 chat_id);
+
+  std::optional<QString> GetSetting(const QString &key);
+  void SetSetting(const QString &key, const QString &value); // adds or replaces
 };
