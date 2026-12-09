@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
 
   try {
     Database db;
-    MainWindow mw;
+    MainWindow mw(db);
     mw.show();
     return app.exec();
   } catch (const DatabaseError &e) {

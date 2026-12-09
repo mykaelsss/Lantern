@@ -1,5 +1,8 @@
 #include "main-window.h"
+#include "chat.h"
+#include "database.h"
 #include "enter-submit-plain-text-edit.h"
+#include "message.h"
 #include <QByteArray>
 #include <QDebug>
 #include <QFrame>
@@ -22,13 +25,14 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <vector>
 
 namespace {
 constexpr auto kSendSymbol{"\u2191"};
 constexpr auto kStopSymbol{"\u25A0"};
 } // namespace
 
-MainWindow::MainWindow() {
+MainWindow::MainWindow(Database &db) : db_{db} {
 
   QWidget *widget{new QWidget};
   setCentralWidget(widget);
@@ -74,12 +78,27 @@ MainWindow::MainWindow() {
           [this](QNetworkReply *reply) {
             curr_res_ = nullptr;
             UpdatePromptButtons();
+            QNetworkReply::NetworkError error{reply->error()};
+            bool finished_or_stopped{error == QNetworkReply::NoError ||
+                                     error ==
+                                         QNetworkReply::OperationCanceledError};
 
-            if (reply->error() != QNetworkReply::NoError &&
-                reply->error() != QNetworkReply::OperationCanceledError) {
+            if (!finished_or_stopped) {
               CreateMessageBlock();
               AppendToMessageBlock("could not connect to llama-server");
               qDebug() << reply->errorString();
+            }
+
+            if (finished_or_stopped && !curr_reply_.isEmpty()) {
+              Message reply_message{Role::kAssistant, curr_reply_};
+              try {
+                db_.CreateMessage(*chat_id_, reply_message);
+                history_.push_back(reply_message);
+              } catch (const DatabaseError &e) {
+                CreateMessageBlock();
+                AppendToMessageBlock(QString("could not save the reply: %1")
+                                         .arg(QString::fromUtf8(e.what())));
+              }
             }
             reply->deleteLater();
           });
@@ -112,6 +131,24 @@ MainWindow::MainWindow() {
 
   widget->setLayout(layout);
 
+  std::vector<Chat> chats{db_.GetChats()};
+
+  if (!chats.empty()) {
+    chat_id_ = chats.front().id;
+    history_ = db_.GetMessages(*chat_id_);
+
+    for (const Message &message : history_) {
+      CreateMessageBlock(message.GetRole() == Role::kUser ? Qt::AlignRight
+                                                          : Qt::AlignLeft);
+      AppendToMessageBlock(message.GetContent());
+    }
+
+    if (!history_.empty()) {
+      output_view_->setVisible(true);
+      welcome_message_->setVisible(false);
+    }
+  }
+
   UpdatePromptButtons();
   setWindowTitle("Lantern");
   resize(1200, 800);
@@ -121,21 +158,51 @@ void MainWindow::OnSubmit() {
   if (!CanSubmit()) {
     return;
   }
-  QString prompt{prompt_edit_->toPlainText()};
-  QUrl url("http://localhost:9931/v1/chat/completions");
-  QNetworkRequest req(url);
-  req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-  QJsonObject user_msg{{"role", "user"}, {"content", prompt}};
-  QJsonArray messages{user_msg};
-  QJsonObject body{{"messages", messages}, {"stream", true}};
-  QNetworkReply *res =
-      network_manager_->post(req, QJsonDocument(body).toJson());
-  curr_res_ = res;
 
   if (output_view_->document()->isEmpty()) {
     output_view_->setVisible(true);
     welcome_message_->setVisible(false);
   }
+
+  QString prompt{prompt_edit_->toPlainText()};
+  Message user_message{Role::kUser, prompt};
+  try {
+    if (!chat_id_) {
+      chat_id_ = db_.CreateChat(prompt.trimmed().section('\n', 0, 0).left(40));
+    }
+    db_.CreateMessage(*chat_id_, user_message);
+  } catch (const DatabaseError &e) {
+    CreateMessageBlock();
+    AppendToMessageBlock(QString("could not save your message: %1")
+                             .arg(QString::fromUtf8(e.what())));
+    return;
+  }
+  QUrl url("http://localhost:9931/v1/chat/completions");
+  QNetworkRequest req(url);
+  req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+
+  history_.push_back(user_message);
+  QJsonArray messages;
+  std::optional<Role> prev_role;
+
+  for (const Message &message : history_) {
+    if (message.GetRole() == Role::kUser && prev_role == Role::kUser) {
+      QJsonObject last{messages.last().toObject()};
+      last["content"] =
+          last["content"].toString() + "\n\n" + message.GetContent();
+      messages[messages.size() - 1] = last;
+    } else {
+      messages.append(QJsonObject{{"role", role::ToString(message.GetRole())},
+                                  {"content", message.GetContent()}});
+    }
+    prev_role = message.GetRole();
+  }
+
+  QJsonObject body{{"messages", messages}, {"stream", true}};
+  QNetworkReply *res =
+      network_manager_->post(req, QJsonDocument(body).toJson());
+  curr_res_ = res;
+  curr_reply_.clear();
 
   CreateMessageBlock(Qt::AlignRight);
   AppendToMessageBlock(prompt);
@@ -166,6 +233,7 @@ void MainWindow::OnSubmit() {
                 continue;
               }
               AppendToMessageBlock(parsed_content);
+              curr_reply_ += parsed_content;
             }
           });
 
