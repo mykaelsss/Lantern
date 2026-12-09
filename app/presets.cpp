@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-namespace presets {
 namespace {
 // A model's file can use at most this share of total RAM. The model also
 // needs room for the conversation (context), and other apps need the rest.
@@ -24,19 +23,21 @@ const QString kCoderGoodAt{
     "Qwen2.5-Coder is trained on code: good for writing, explaining and fixing "
     "programs."};
 
-const Model kGemma1B{"Gemma 3 1B", "ggml-org/gemma-3-1b-it-GGUF", 0.81,
+const presets::Model kGemma1B{"Gemma 3 1B", "ggml-org/gemma-3-1b-it-GGUF", 0.81,
                      kGemmaGoodAt};
-const Model kGemma4B{"Gemma 3 4B", "ggml-org/gemma-3-4b-it-GGUF", 2.49,
+const presets::Model kGemma4B{"Gemma 3 4B", "ggml-org/gemma-3-4b-it-GGUF", 2.49,
                      kGemmaGoodAt};
-const Model kGemma12B{"Gemma 3 12B", "ggml-org/gemma-3-12b-it-GGUF", 7.30,
-                      kGemmaGoodAt};
-const Model kCoder1_5B{"Qwen2.5-Coder 1.5B",
-                       "ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF", 1.65,
-                       kCoderGoodAt};
-const Model kCoder3B{"Qwen2.5-Coder 3B", "ggml-org/Qwen2.5-Coder-3B-Q8_0-GGUF",
-                     3.29, kCoderGoodAt};
-const Model kCoder7B{"Qwen2.5-Coder 7B", "ggml-org/Qwen2.5-Coder-7B-Q8_0-GGUF",
-                     8.10, kCoderGoodAt};
+const presets::Model kGemma12B{"Gemma 3 12B", "ggml-org/gemma-3-12b-it-GGUF",
+                               7.30, kGemmaGoodAt};
+const presets::Model kCoder1_5B{"Qwen2.5-Coder 1.5B",
+                                "ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF", 1.65,
+                                kCoderGoodAt};
+const presets::Model kCoder3B{"Qwen2.5-Coder 3B",
+                              "ggml-org/Qwen2.5-Coder-3B-Q8_0-GGUF", 3.29,
+                              kCoderGoodAt};
+const presets::Model kCoder7B{"Qwen2.5-Coder 7B",
+                              "ggml-org/Qwen2.5-Coder-7B-Q8_0-GGUF", 8.10,
+                              kCoderGoodAt};
 
 // Rows: Use. Columns: Style (predictable, creative).
 const std::vector<std::vector<double>> kTemperatures{
@@ -47,7 +48,7 @@ const std::vector<std::vector<double>> kTemperatures{
 };
 
 // Rows: Use. Columns: RAM tier (under 16 GB, 16 to 31 GB, 32 GB or more).
-const std::vector<std::vector<Model>> kModels{
+const std::vector<std::vector<presets::Model>> kModels{
     {kGemma1B, kGemma4B, kGemma12B},    // homework help
     {kGemma1B, kGemma4B, kGemma12B},    // writing
     {kCoder1_5B, kCoder3B, kCoder7B},   // coding
@@ -64,19 +65,20 @@ std::size_t RamTier(double ram_gb) {
   return 2;
 }
 
-bool Fits(const Model &model, double ram_gb) {
+bool Fits(const presets::Model &model, double ram_gb) {
   return model.size_gb <= kMaxModelShare * ram_gb;
 }
 
 QString Gb(double gb) { return QString::number(gb, 'f', gb < 10 ? 2 : 1); }
 } // namespace
 
-double Temperature(Use use, Style style) {
+double presets::Temperature(Use use, Style style) {
   return Lookup(kTemperatures, std::to_underlying(use),
                 std::to_underlying(style));
 }
 
-Recommendation Recommend(Use use, Style style, std::uint64_t ram_bytes) {
+presets::Recommendation presets::Recommend(Use use, Style style,
+                                           std::uint64_t ram_bytes) {
   double ram_gb{static_cast<double>(ram_bytes) / kBytesPerGb};
   double limit_gb{kMaxModelShare * ram_gb};
   double temperature{Temperature(use, style)};
@@ -105,11 +107,11 @@ Recommendation Recommend(Use use, Style style, std::uint64_t ram_bytes) {
                    "well."};
 }
 
-QString Command(const Model &model) {
+QString presets::Command(const Model &model) {
   return QString("llama-server -hf %1 --port 9931 --no-mmproj").arg(model.repo);
 }
 
-QString ToString(Use use) {
+QString presets::ToString(Use use) {
   switch (use) {
   case Use::kHomework:
     return "homework";
@@ -123,7 +125,7 @@ QString ToString(Use use) {
   std::unreachable();
 }
 
-QString ToString(Style style) {
+QString presets::ToString(Style style) {
   switch (style) {
   case Style::kPredictable:
     return "predictable";
@@ -133,7 +135,7 @@ QString ToString(Style style) {
   std::unreachable();
 }
 
-std::optional<Use> UseFromString(const QString &use) {
+std::optional<presets::Use> presets::UseFromString(const QString &use) {
   for (Use u : {Use::kHomework, Use::kWriting, Use::kCoding, Use::kGeneral}) {
     if (use == ToString(u)) {
       return u;
@@ -142,7 +144,8 @@ std::optional<Use> UseFromString(const QString &use) {
   return std::nullopt;
 }
 
-std::optional<Style> StyleFromString(const QString &style) {
+std::optional<presets::Style>
+presets::StyleFromString(const QString &style) {
   for (Style s : {Style::kPredictable, Style::kCreative}) {
     if (style == ToString(s)) {
       return s;
@@ -150,5 +153,3 @@ std::optional<Style> StyleFromString(const QString &style) {
   }
   return std::nullopt;
 }
-
-} // namespace presets
