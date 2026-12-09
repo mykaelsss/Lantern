@@ -3,6 +3,7 @@
 #include <QMainWindow>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 class QTextEdit;
 class QPushButton;
@@ -12,6 +13,7 @@ class QNetworkReply;
 class EnterSubmitPlainTextEdit;
 class QLabel;
 class Database;
+class Sidebar;
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
@@ -33,6 +35,9 @@ private:
   QPushButton *send_button_ = nullptr;
   QPushButton *stop_button_ = nullptr;
   QNetworkAccessManager *network_manager_ = nullptr;
+  Sidebar *sidebar_ = nullptr;
+  void OpenChat(qint64 id);
+  void OpenNewChat();
   void OnSubmit();
   void OnStopClicked();
   void CreateMessageBlock(Qt::Alignment alignment = Qt::AlignLeft);
