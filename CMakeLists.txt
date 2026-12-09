@@ -29,6 +29,7 @@ add_executable(app
     app/enter-submit-plain-text-edit.cpp
     app/database.cpp
     app/message.cpp
+    app/sidebar.cpp
 )
 qt_add_resources(app "styles"
     PREFIX "/"

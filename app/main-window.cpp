@@ -3,6 +3,7 @@
 #include "database.h"
 #include "enter-submit-plain-text-edit.h"
 #include "message.h"
+#include "sidebar.h"
 #include <QByteArray>
 #include <QDebug>
 #include <QFrame>
@@ -39,6 +40,8 @@ MainWindow::MainWindow(Database &db) : db_{db} {
 
   network_manager_ = new QNetworkAccessManager(this);
 
+  sidebar_ = new Sidebar;
+
   welcome_message_ = new QLabel("Hi, type a message when ready");
   welcome_message_->setObjectName("welcome_message");
 
@@ -74,6 +77,16 @@ MainWindow::MainWindow(Database &db) : db_{db} {
           &MainWindow::OnSubmit);
   connect(prompt_edit_, &QPlainTextEdit::textChanged, this,
           &MainWindow::UpdatePromptButtons);
+  connect(sidebar_, &Sidebar::NewChatClicked, this, &MainWindow::OpenNewChat);
+  connect(sidebar_, &Sidebar::ChatSelected, this, [this](qint64 id) {
+    try {
+      OpenChat(id);
+    } catch (const DatabaseError &e) {
+      CreateMessageBlock();
+      AppendToMessageBlock(QString("could not open the chat: %1")
+                               .arg(QString::fromUtf8(e.what())));
+    }
+  });
   connect(network_manager_, &QNetworkAccessManager::finished, this,
           [this](QNetworkReply *reply) {
             curr_res_ = nullptr;
@@ -107,6 +120,7 @@ MainWindow::MainWindow(Database &db) : db_{db} {
   chat_container->setMaximumWidth(800);
 
   QHBoxLayout *layout{new QHBoxLayout};
+  layout->addWidget(sidebar_);
   layout->addStretch(0);
   layout->addWidget(chat_container, 1);
   layout->addStretch(0);
@@ -132,26 +146,37 @@ MainWindow::MainWindow(Database &db) : db_{db} {
   widget->setLayout(layout);
 
   std::vector<Chat> chats{db_.GetChats()};
-
+  sidebar_->SetChats(chats);
   if (!chats.empty()) {
-    chat_id_ = chats.front().id;
-    history_ = db_.GetMessages(*chat_id_);
-
-    for (const Message &message : history_) {
-      CreateMessageBlock(message.GetRole() == Role::kUser ? Qt::AlignRight
-                                                          : Qt::AlignLeft);
-      AppendToMessageBlock(message.GetContent());
-    }
-
-    if (!history_.empty()) {
-      output_view_->setVisible(true);
-      welcome_message_->setVisible(false);
-    }
+    OpenChat(chats.front().id);
   }
 
   UpdatePromptButtons();
   setWindowTitle("Lantern");
   resize(1200, 800);
+}
+
+void MainWindow::OpenChat(qint64 id) {
+  history_ = db_.GetMessages(id); // first, so a failure leaves the open chat
+  chat_id_ = id;
+  output_view_->clear();
+  for (const Message &message : history_) {
+    CreateMessageBlock(message.GetRole() == Role::kUser ? Qt::AlignRight
+                                                        : Qt::AlignLeft);
+    AppendToMessageBlock(message.GetContent());
+  }
+  output_view_->setVisible(!history_.empty());
+  welcome_message_->setVisible(history_.empty());
+  sidebar_->SelectChat(id);
+}
+
+void MainWindow::OpenNewChat() {
+  chat_id_.reset(); // the next message creates the chat
+  history_.clear();
+  output_view_->clear();
+  output_view_->setVisible(false);
+  welcome_message_->setVisible(true);
+  sidebar_->SelectChat(std::nullopt);
 }
 
 void MainWindow::OnSubmit() {
@@ -168,7 +193,9 @@ void MainWindow::OnSubmit() {
   Message user_message{Role::kUser, prompt};
   try {
     if (!chat_id_) {
-      chat_id_ = db_.CreateChat(prompt.trimmed().section('\n', 0, 0).left(40));
+      QString title{prompt.trimmed().section('\n', 0, 0).left(40)};
+      chat_id_ = db_.CreateChat(title);
+      sidebar_->AddChat(Chat{*chat_id_, title});
     }
     db_.CreateMessage(*chat_id_, user_message);
   } catch (const DatabaseError &e) {
@@ -276,6 +303,7 @@ void MainWindow::UpdatePromptButtons() {
   send_button_->setVisible(curr_res_ == nullptr);
   send_button_->setEnabled(CanSubmit());
   stop_button_->setVisible(curr_res_ != nullptr);
+  sidebar_->setEnabled(curr_res_ == nullptr);
 }
 
 bool MainWindow::CanSubmit() const {
