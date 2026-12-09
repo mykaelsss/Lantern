@@ -113,6 +113,60 @@ qint64 Database::CreateChat(const QString &title) {
   return query.lastInsertId().toLongLong();
 }
 
+void Database::UpdateChat(qint64 id, const QString &title) {
+  QSqlQuery query;
+  if (!query.prepare(kUpdateChat)) {
+    ThrowDatabaseError(query);
+  }
+
+  query.bindValue(":id", id);
+  query.bindValue(":title", title);
+
+  if (!query.exec()) {
+    ThrowDatabaseError(query);
+  }
+
+  if (query.numRowsAffected() == 0) {
+    throw DatabaseError(std::format("no chat with id {}", id));
+  }
+}
+
+void Database::DeleteChat(qint64 id) {
+  QSqlQuery query;
+  if (!query.prepare(kDeleteChat)) {
+    ThrowDatabaseError(query);
+  }
+
+  query.bindValue(":id", id);
+
+  if (!query.exec()) {
+    ThrowDatabaseError(query);
+  }
+
+  if (query.numRowsAffected() == 0) {
+    throw DatabaseError(std::format("no chat with id {}", id));
+  }
+}
+
+std::optional<Chat> Database::GetChat(qint64 id) {
+  QSqlQuery query;
+  if (!query.prepare(kSelectChat)) {
+    ThrowDatabaseError(query);
+  }
+
+  query.bindValue(":id", id);
+
+  if (!query.exec()) {
+    ThrowDatabaseError(query);
+  }
+
+  if (!query.next()) {
+    return std::nullopt;
+  }
+
+  return Chat{query.value(0).toLongLong(), query.value(1).toString()};
+}
+
 std::vector<Chat> Database::GetChats() {
   QSqlQuery query;
   if (!query.prepare(kSelectChats)) {
@@ -146,6 +200,24 @@ qint64 Database::CreateMessage(qint64 chat_id, const Message &message) {
   }
 
   return query.lastInsertId().toLongLong();
+}
+
+void Database::UpdateMessage(qint64 id, const QString &content) {
+  QSqlQuery query;
+  if (!query.prepare(kUpdateMessage)) {
+    ThrowDatabaseError(query);
+  }
+
+  query.bindValue(":id", id);
+  query.bindValue(":content", content);
+
+  if (!query.exec()) {
+    ThrowDatabaseError(query);
+  }
+
+  if (query.numRowsAffected() == 0) {
+    throw DatabaseError(std::format("no message with id {}", id));
+  }
 }
 
 std::vector<Message> Database::GetMessages(qint64 chat_id) {
