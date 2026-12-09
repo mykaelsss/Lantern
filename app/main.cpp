@@ -1,12 +1,15 @@
+#include "database.h"
 #include "main-window.h"
 #include <QApplication>
 #include <QByteArray>
 #include <QFile>
 #include <QFont>
+#include <QMessageBox>
 #include <QString>
 
 int main(int argc, char **argv) {
   QApplication app(argc, argv);
+  app.setApplicationName("Lantern");
 
   QFont font{app.font()};
   font.setPointSize(16);
@@ -21,8 +24,13 @@ int main(int argc, char **argv) {
     app.setStyleSheet(style);
   }
 
-  MainWindow mw;
-  mw.show();
-
-  return app.exec();
+  try {
+    Database db;
+    MainWindow mw;
+    mw.show();
+    return app.exec();
+  } catch (const DatabaseError &e) {
+    QMessageBox::critical(nullptr, "Lantern", QString::fromUtf8(e.what()));
+    return 1;
+  }
 }

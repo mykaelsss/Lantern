@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)                  # run Qt's moc automatically (needed for 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)  # write build/compile_commands.json so clangd can find Qt headers
 set(CMAKE_CXX_EXTENSIONS OFF)          # use standard C++, not the GNU dialect
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Network)   # find the Qt that Homebrew installed
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network Sql)   # find the Qt that Homebrew installed
 
 # The engine: plain C++, no Qt. Built as a library so the other two targets can use it
 add_library(engine
@@ -27,10 +27,12 @@ add_executable(app
     app/main.cpp
     app/main-window.cpp
     app/enter-submit-plain-text-edit.cpp
+    app/database.cpp
+    app/message.cpp
 )
 qt_add_resources(app "styles"
     PREFIX "/"
     BASE "app"
     FILES app/style.qss
 )
-target_link_libraries(app PRIVATE engine Qt6::Widgets Qt6::Network)
+target_link_libraries(app PRIVATE engine Qt6::Widgets Qt6::Network Qt6::Sql)
