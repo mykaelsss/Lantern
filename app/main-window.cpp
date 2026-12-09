@@ -205,7 +205,7 @@ void MainWindow::LoadTemperature() {
 void MainWindow::OpenQuestionnaire() {
   std::uint64_t ram_bytes;
   try {
-    ram_bytes = TotalRamBytes();
+    ram_bytes = hardware::TotalRamBytes();
   } catch (const HardwareError &e) {
     QMessageBox::warning(this, "Lantern", QString::fromUtf8(e.what()));
     return;
@@ -223,9 +223,9 @@ void MainWindow::OpenQuestionnaire() {
     db_.SetSetting("use", presets::ToString(answers->use));
     db_.SetSetting("style", presets::ToString(answers->style));
   } catch (const DatabaseError &e) {
-    QMessageBox::warning(
-        this, "Lantern",
-        QString("could not save your answers: %1").arg(QString::fromUtf8(e.what())));
+    QMessageBox::warning(this, "Lantern",
+                         QString("could not save your answers: %1")
+                             .arg(QString::fromUtf8(e.what())));
   }
   temperature_ = presets::Temperature(answers->use, answers->style);
 }

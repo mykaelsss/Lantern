@@ -6,7 +6,7 @@
 #include <format>
 #include <sys/sysctl.h>
 
-std::uint64_t TotalRamBytes() {
+std::uint64_t hardware::TotalRamBytes() {
   std::uint64_t bytes{0};
   std::size_t size{sizeof(bytes)};
   if (sysctlbyname("hw.memsize", &bytes, &size, nullptr, 0) != 0) {
