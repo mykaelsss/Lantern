@@ -10,6 +10,7 @@ Your conversations are sent to and stored on the company's servers.
 You can only use the models the company offers, under its rules, and many services add their own filters on top of what the model already refuses.
 The free tiers have very low usage limits, and the subscriptions that get past those limits can be too expensive for some people.
 Cloud models are the most capable models available, but not everyone needs that much computing power, and not everyone wants to deal with these downsides.
+For students, these limits are a real barrier to learning: many can't pay for a subscription, and many don't have reliable internet.
 
 Running a model locally solves the privacy, cost and usage limit problems, and you can choose from thousands of open models, including ones that give you more freedom.
 But getting started can be very intimidating.
@@ -26,7 +27,8 @@ Today it gives you a private, free chat with no usage limits, and it helps you p
 Most AI chat tools run in the cloud.
 The free versions limit how much you can use them, and the full versions cost a monthly subscription.
 Lantern runs an open-source model locally instead, so anyone with a normal laptop can use an AI assistant as much as they want, for free, and without sending their conversations to a company.
-The project fits the BMCC **No Poverty** theme: a useful AI tool should not depend on being able to pay for it.
+The project fits the BMCC **Accessible Education** theme.
+Students can get help with homework, writing and coding from an AI that costs nothing, has no usage limits, and keeps working without internet once the model is downloaded.
 
 What Lantern does:
 
@@ -168,6 +170,7 @@ llama-server -hf ggml-org/gemma-3-1b-it-GGUF --port 9931 --no-mmproj
 ```
 
 Wait until it says the server is listening.
+After the first download, add `--offline` to run the model without internet.
 To use a different model, click **Help me pick a model** in Lantern and run the command it shows instead.
 
 ### 4. Open Lantern
