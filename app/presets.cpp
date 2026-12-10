@@ -55,6 +55,7 @@ const std::vector<std::vector<presets::Model>> kModels{
     {kGemma1B, kGemma4B, kGemma12B},    // general questions
 };
 
+// The column in kModels for this much RAM.
 std::size_t RamTier(double ram_gb) {
   if (ram_gb < 16) {
     return 0;
@@ -65,10 +66,12 @@ std::size_t RamTier(double ram_gb) {
   return 2;
 }
 
+// True if the model's file is at most kMaxModelShare of the RAM.
 bool Fits(const presets::Model &model, double ram_gb) {
   return model.size_gb <= kMaxModelShare * ram_gb;
 }
 
+// Formats a size in GB with 2 decimals under 10 and 1 decimal otherwise.
 QString Gb(double gb) { return QString::number(gb, 'f', gb < 10 ? 2 : 1); }
 } // namespace
 
@@ -93,6 +96,8 @@ presets::Recommendation presets::Recommend(Use use, Style style,
 
   const Model &pick{
       Lookup(kModels, std::to_underlying(use), RamTier(ram_gb))};
+  // The tier's model can still be too big near the bottom of a tier, e.g.
+  // Qwen2.5-Coder 1.5B on a computer with under 6 GB.
   if (Fits(pick, ram_gb)) {
     return {pick, temperature, memory};
   }
@@ -107,6 +112,8 @@ presets::Recommendation presets::Recommend(Use use, Style style,
                    "well."};
 }
 
+// -hf downloads the model from Hugging Face. --no-mmproj skips the image
+// projector some of these repos include, since Lantern only sends text.
 QString presets::Command(const Model &model) {
   return QString("llama-server -hf %1 --port 9931 --no-mmproj").arg(model.repo);
 }

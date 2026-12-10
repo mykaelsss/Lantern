@@ -10,6 +10,9 @@
 #include <vector>
 
 namespace {
+// Throws the query's last error as a DatabaseError. databaseText() is
+// SQLite's own message (e.g. a failed constraint) and is the most useful, but
+// it is empty for errors Qt detects itself, so fall back to driverText().
 [[noreturn]]
 void ThrowDatabaseError(const QSqlQuery &q) {
   QSqlError error{q.lastError()};
@@ -78,6 +81,8 @@ constexpr auto kSelectSetting{R"(
   SELECT value FROM settings
   WHERE key = :key
 )"};
+// Upsert: inserts the key, or replaces its value if it already exists.
+// `excluded` is SQLite's name for the row that failed to insert.
 constexpr auto kSetSetting{R"(
   INSERT INTO settings (key, value) VALUES (:key, :value)
   ON CONFLICT (key) DO UPDATE SET value = excluded.value
@@ -92,16 +97,20 @@ Database::Database() {
         std::format("could not create folder: {}", dir.toStdString()));
   }
 
+  // Qt keeps connections in a global registry, so only register the default
+  // connection the first time.
   if (!QSqlDatabase::contains()) {
     QSqlDatabase db{QSqlDatabase::addDatabase("QSQLITE")};
     db.setDatabaseName(QDir(dir).filePath("lantern.db"));
   }
 
+  // database() also opens the connection, creating the file if it is missing.
   QSqlDatabase db{QSqlDatabase::database()};
   if (!db.isOpen()) {
     throw DatabaseError(db.lastError().text().toStdString());
   }
 
+  // Runs one SQL statement on the default connection, throwing on failure.
   QSqlQuery query;
   auto run{[&query](const QString &sql) {
     if (!query.exec(sql)) {
@@ -109,6 +118,8 @@ Database::Database() {
     }
   }};
 
+  // SQLite ignores foreign keys unless this is turned on for each connection.
+  // Without it, deleting a chat would not cascade to its messages.
   run("PRAGMA foreign_keys = ON");
   run(kCreateChats);
   run(kCreateMessages);
