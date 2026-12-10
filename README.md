@@ -180,3 +180,12 @@ To use a different model, click **Help me pick a model** in Lantern and run the 
 ```
 
 Chats are saved in `~/Library/Application Support/Lantern/`.
+
+## Credits
+
+- [Qt 6](https://www.qt.io): the GUI (Qt Widgets), networking (Qt Network) and database access (Qt SQL).
+- [SQLite](https://sqlite.org): the database that stores chats and settings, through Qt SQL.
+- [llama.cpp](https://github.com/ggml-org/llama.cpp): `llama-server` runs the model.
+- [Gemma 3](https://ai.google.dev/gemma) by Google and [Qwen2.5-Coder](https://github.com/QwenLM/Qwen2.5-Coder) by the Qwen team at Alibaba: the recommended models, downloaded as GGUF files from [ggml-org on Hugging Face](https://huggingface.co/ggml-org).
+- [llama2.c](https://github.com/karpathy/llama2.c) by Andrej Karpathy: the model and tokenizer file formats my engine reads, and the `stories15M` model it was tested with.
+- I used Claude (Anthropic) as a tutor and pair programmer: explaining C++ and Qt, reviewing my code, and helping write some features and this README.
