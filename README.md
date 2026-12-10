@@ -6,15 +6,17 @@ It is free, needs no account, has no usage limits, and keeps every conversation 
 ## Inspiration
 
 Using cloud AI models comes with downsides.
-There is no privacy, and the company controls what you can and cannot ask.
+Your conversations are sent to and stored on the company's servers.
+You can only use the models the company offers, under its rules, and many services add their own filters on top of what the model already refuses.
 The free tiers have very low usage limits, and the subscriptions that get past those limits can be too expensive for some people.
 Cloud models are the most capable models available, but not everyone needs that much computing power, and not everyone wants to deal with these downsides.
 
-Running a model locally avoids all of that, but it can be very intimidating.
-First you have to download the software that lets you talk to a model.
-Then you have to research and pick a model that fits your needs.
-Then you have to try that model to see if it really does what you want.
-Only then can you load it and use it.
+Running a model locally solves the privacy, cost and usage limit problems, and you can choose from thousands of open models, including ones that give you more freedom.
+But getting started can be very intimidating.
+First you have to install the software that runs a model.
+Then you have to research and pick a model that fits your needs, and a size of it that fits your computer's memory.
+Then you have to download it and load it, often from a terminal.
+Finally, you have to try it to see if it really does what you want, and start over if it doesn't.
 
 Lantern doesn't solve every one of these steps yet, but the idea behind it, and what it already does, are aimed at all of them.
 Today it gives you a private, free chat with no usage limits, and it helps you pick a model that fits your computer.
