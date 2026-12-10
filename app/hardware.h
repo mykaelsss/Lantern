@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <stdexcept>
 
+// Thrown when the computer's hardware details can't be read.
 class HardwareError : public std::runtime_error {
 public:
   using std::runtime_error::runtime_error;

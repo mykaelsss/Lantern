@@ -15,6 +15,7 @@ int main(int argc, char **argv) {
   font.setPointSize(16);
   app.setFont(font);
 
+  // ":/" is a Qt resource path: style.qss is compiled into the executable.
   QFile style_file(":/style.qss");
   if (!style_file.open(QIODevice::ReadOnly)) {
     qWarning() << "Failed to open style file";
@@ -25,6 +26,8 @@ int main(int argc, char **argv) {
   }
 
   try {
+    // Declared before the window so it outlives it: MainWindow keeps a
+    // reference to it.
     Database db;
     MainWindow mw(db);
     mw.show();

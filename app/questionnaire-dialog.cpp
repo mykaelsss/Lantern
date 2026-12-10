@@ -13,6 +13,8 @@
 #include <utility>
 
 namespace {
+// Adds a radio button to the group and the layout. `id` is the answer's enum
+// value, so checkedId() can be cast straight back to the enum.
 void AddOption(QButtonGroup *group, QVBoxLayout *layout, const QString &text,
                int id) {
   QRadioButton *button{new QRadioButton(text)};

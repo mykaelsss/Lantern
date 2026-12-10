@@ -6,6 +6,8 @@
 #include <QVBoxLayout>
 
 namespace {
+// A list item showing the chat's title. The chat's id is stored in the
+// item's Qt::UserRole data so a click can tell which chat it was.
 QListWidgetItem *MakeItem(const Chat &chat) {
   QListWidgetItem *item{new QListWidgetItem(chat.title)};
   item->setData(Qt::UserRole, chat.id);

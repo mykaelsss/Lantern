@@ -34,6 +34,7 @@
 #include <vector>
 
 namespace {
+// Upward arrow and black square, used as the Send and Stop button labels.
 constexpr auto kSendSymbol{"\u2191"};
 constexpr auto kStopSymbol{"\u25A0"};
 } // namespace
@@ -58,12 +59,15 @@ MainWindow::MainWindow(Database &db) : db_{db} {
 
   prompt_edit_ = new EnterSubmitPlainTextEdit;
   prompt_edit_->setPlaceholderText("Type a message...");
+  // Tall enough for three lines of text plus the top and bottom margins.
   prompt_edit_->setFixedHeight(
       prompt_edit_->fontMetrics().lineSpacing() * 3 +
       static_cast<int>(prompt_edit_->document()->documentMargin()) * 2);
   prompt_edit_->setFrameShape(QFrame::NoFrame);
 
   send_button_ = new QPushButton(kSendSymbol);
+  // On macOS, lay the button out by its own size instead of the larger
+  // size the native style reserves around push buttons.
   send_button_->setAttribute(Qt::WA_LayoutUsesWidgetRect);
   send_button_->setObjectName("send_button");
   send_button_->setFixedSize(36, 36);
@@ -94,11 +98,13 @@ MainWindow::MainWindow(Database &db) : db_{db} {
                                .arg(QString::fromUtf8(e.what())));
     }
   });
+  // Runs once a reply ends, whether it finished, was stopped or failed.
   connect(network_manager_, &QNetworkAccessManager::finished, this,
           [this](QNetworkReply *reply) {
             curr_res_ = nullptr;
             UpdatePromptButtons();
             QNetworkReply::NetworkError error{reply->error()};
+            // OperationCanceledError means the Stop button aborted it.
             bool finished_or_stopped{error == QNetworkReply::NoError ||
                                      error ==
                                          QNetworkReply::OperationCanceledError};
@@ -109,6 +115,8 @@ MainWindow::MainWindow(Database &db) : db_{db} {
               qDebug() << reply->errorString();
             }
 
+            // Save whatever arrived, including a partial reply that was
+            // stopped.
             if (finished_or_stopped && !curr_reply_.isEmpty()) {
               Message reply_message{Role::kAssistant, curr_reply_};
               try {
@@ -120,6 +128,8 @@ MainWindow::MainWindow(Database &db) : db_{db} {
                                          .arg(QString::fromUtf8(e.what())));
               }
             }
+            // Qt still uses the reply after this slot returns, so it can't be
+            // deleted directly.
             reply->deleteLater();
           });
 
@@ -128,6 +138,8 @@ MainWindow::MainWindow(Database &db) : db_{db} {
 
   QHBoxLayout *layout{new QHBoxLayout};
   layout->addWidget(sidebar_);
+  // The stretches on either side center the chat column once it reaches
+  // its maximum width.
   layout->addStretch(0);
   layout->addWidget(chat_container, 1);
   layout->addStretch(0);
@@ -152,6 +164,7 @@ MainWindow::MainWindow(Database &db) : db_{db} {
 
   widget->setLayout(layout);
 
+  // Reopen the most recent chat, if there is one.
   std::vector<Chat> chats{db_.GetChats()};
   sidebar_->SetChats(chats);
   if (!chats.empty()) {
@@ -244,6 +257,7 @@ void MainWindow::OnSubmit() {
   Message user_message{Role::kUser, prompt};
   try {
     if (!chat_id_) {
+      // The title is the first line of the prompt, cut to 40 characters.
       QString title{prompt.trimmed().section('\n', 0, 0).left(40)};
       chat_id_ = db_.CreateChat(title);
       sidebar_->AddChat(Chat{*chat_id_, title});
@@ -255,6 +269,8 @@ void MainWindow::OnSubmit() {
                              .arg(QString::fromUtf8(e.what())));
     return;
   }
+  // llama-server's OpenAI-compatible chat endpoint, on the port that
+  // presets::Command tells it to use.
   QUrl url("http://localhost:9931/v1/chat/completions");
   QNetworkRequest req(url);
   req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -263,6 +279,9 @@ void MainWindow::OnSubmit() {
   QJsonArray messages;
   std::optional<Role> prev_role;
 
+  // Two user messages in a row happen when a reply failed or was stopped
+  // before any text arrived. Chat templates like Gemma's require user and
+  // assistant turns to alternate, so merge them into one user message.
   for (const Message &message : history_) {
     if (message.GetRole() == Role::kUser && prev_role == Role::kUser) {
       QJsonObject last{messages.last().toObject()};
@@ -276,6 +295,8 @@ void MainWindow::OnSubmit() {
     prev_role = message.GetRole();
   }
 
+  // stream: true makes llama-server send the reply in pieces as it is
+  // generated, instead of all at once at the end.
   QJsonObject body{{"messages", messages}, {"stream", true}};
   if (temperature_) {
     body["temperature"] = *temperature_;
@@ -288,7 +309,12 @@ void MainWindow::OnSubmit() {
   CreateMessageBlock(Qt::AlignRight);
   AppendToMessageBlock(prompt);
 
+  // Empty paragraph that the streamed reply is appended to.
   CreateMessageBlock();
+  // The stream is server-sent events: each event is a "data: <json>" line
+  // followed by a blank line, and the last one is "data: [DONE]". A network
+  // chunk can end in the middle of an event, so unfinished text stays in
+  // `buffer` (kept between calls, hence mutable) until the rest arrives.
   connect(res, &QNetworkReply::readyRead, this,
           [this, res, buffer = QByteArray()]() mutable {
             buffer += res->readAll();
@@ -303,6 +329,8 @@ void MainWindow::OnSubmit() {
               if (line == "[DONE]") {
                 continue;
               }
+              // Each event holds the next piece of text at
+              // choices[0].delta.content.
               QJsonObject parsed_line = QJsonDocument::fromJson(line).object();
               QString parsed_content = parsed_line["choices"]
                                            .toArray()
@@ -310,6 +338,8 @@ void MainWindow::OnSubmit() {
                                            .toObject()["delta"]
                                            .toObject()["content"]
                                            .toString();
+              // Some events carry no text, like the first one (only the role)
+              // and the last one (only the finish reason).
               if (parsed_content.isEmpty()) {
                 continue;
               }
@@ -335,6 +365,8 @@ void MainWindow::CreateMessageBlock(Qt::Alignment alignment) {
   QTextBlockFormat block_format;
   block_format.setAlignment(alignment);
   cursor.movePosition(QTextCursor::End);
+  // An empty document already has one paragraph, so reuse it instead of
+  // leaving a blank line at the top.
   if (output_view_->document()->isEmpty()) {
     cursor.setBlockFormat(block_format);
   } else {
@@ -345,6 +377,8 @@ void MainWindow::CreateMessageBlock(Qt::Alignment alignment) {
 void MainWindow::AppendToMessageBlock(const QString &text) {
   QTextCursor cursor(output_view_->document());
   QScrollBar *scroll_bar = output_view_->verticalScrollBar();
+  // Only follow new text if the user hasn't scrolled up to read. The 40
+  // pixels of slack count "almost at the bottom" as at the bottom.
   bool at_bottom = scroll_bar->value() >= scroll_bar->maximum() - 40;
   cursor.movePosition(QTextCursor::End);
   cursor.insertText(text);
@@ -357,6 +391,7 @@ void MainWindow::UpdatePromptButtons() {
   send_button_->setVisible(curr_res_ == nullptr);
   send_button_->setEnabled(CanSubmit());
   stop_button_->setVisible(curr_res_ != nullptr);
+  // Switching chats mid-reply would save the reply into the wrong chat.
   sidebar_->setEnabled(curr_res_ == nullptr);
 }
 
