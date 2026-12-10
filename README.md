@@ -187,5 +187,6 @@ Chats are saved in `~/Library/Application Support/Lantern/`.
 - [SQLite](https://sqlite.org): the database that stores chats and settings, through Qt SQL.
 - [llama.cpp](https://github.com/ggml-org/llama.cpp): `llama-server` runs the model.
 - [Gemma 3](https://ai.google.dev/gemma) by Google and [Qwen2.5-Coder](https://github.com/QwenLM/Qwen2.5-Coder) by the Qwen team at Alibaba: the recommended models, downloaded as GGUF files from [ggml-org on Hugging Face](https://huggingface.co/ggml-org).
-- [llama2.c](https://github.com/karpathy/llama2.c) by Andrej Karpathy: the model and tokenizer file formats my engine reads, and the `stories15M` model it was tested with.
+- [llama2.c](https://github.com/karpathy/llama2.c) by Andrej Karpathy: the model and tokenizer file formats my engine reads, the `stories15M` model it was tested with, and a reference I read when I got stuck building the engine.
+- [3Blue1Brown's neural network series](https://www.3blue1brown.com/topics/neural-networks): helped me understand how transformers and LLMs work, including attention and the multilayer perceptron layers.
 - I used Claude (Anthropic) as a tutor and pair programmer: explaining C++ and Qt, reviewing my code, and helping write some features and this README.
